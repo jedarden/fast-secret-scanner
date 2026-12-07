@@ -99,8 +99,9 @@ the complete existing-repo inventory remains a required rollout check.
 Every scanner component on a host appends to one file,
 `~/.local/state/secret-scanner/events.jsonl` (directory 0700, file 0600,
 rotated at 20 MiB to `events.jsonl.1`). A user timer ships new lines every
-2 minutes to the fleet VictoriaLogs on iad-ci
-(`https://victorialogs-iad-ci-ts.ardenone.com:8444`, tailnet only), so every
+2 minutes to the fleet VictoriaLogs on ardenone-cluster
+(`https://vlogs-server-monitoring-ardenone-cluster-ts.ardenone.com:8444`, tailnet only; iad-ci's store
+retired with the Spot exit on 2026-12-08), so every
 host's errors are in one queryable place.
 
 ```bash

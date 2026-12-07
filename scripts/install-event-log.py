@@ -103,7 +103,7 @@ def verify(timeout: float) -> None:
     shipped = subprocess.run([*events, "ship"], check=False)
     if shipped.returncode != 0:
         raise SystemExit("verify: shipping failed; see `secret-scanner-events status`")
-    url = os.environ.get("SECRET_SCANNER_LOG_URL", "https://victorialogs-iad-ci-ts.ardenone.com:8444")
+    url = os.environ.get("SECRET_SCANNER_LOG_URL", "https://vlogs-server-monitoring-ardenone-cluster-ts.ardenone.com:8444")
     query = urllib.parse.urlencode({
         "query": f'_time:30m {{source="secret-scanner"}} canary:="{canary}"', "limit": "5",
     })

@@ -4,7 +4,7 @@
 Every component (agent hooks, the pre-write hook, the Git pre-commit
 dispatcher, the Forgejo hook reconciler) appends to one per-host file,
 ``~/.local/state/secret-scanner/events.jsonl``. A user timer ships new lines
-to the fleet's VictoriaLogs on iad-ci, so every host's errors can be queried
+to the fleet's VictoriaLogs on ardenone-cluster, so every host's errors can be queried
 in one place:
 
     secret-scanner-events query --since 24h          # fleet-wide, central
@@ -33,7 +33,7 @@ import urllib.request
 
 
 SOURCE = "secret-scanner"
-DEFAULT_URL = "https://victorialogs-iad-ci-ts.ardenone.com:8444"
+DEFAULT_URL = "https://vlogs-server-monitoring-ardenone-cluster-ts.ardenone.com:8444"
 STREAM_FIELDS = "source,host,component"
 EVENTS = "events.jsonl"
 ROTATED = "events.jsonl.1"
