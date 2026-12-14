@@ -353,7 +353,7 @@ struct Detection<'a> {
     sensitive: &'a [u8],
 }
 
-fn path_has_secret_shape(path: &str) -> bool {
+pub(crate) fn path_has_secret_shape(path: &str) -> bool {
     let mut detections = Vec::new();
     detect_provider_tokens(path.as_bytes(), &mut detections);
     detect_generic_assignment(path.as_bytes(), &mut detections);
@@ -702,7 +702,8 @@ fn detect_generic_assignment<'a>(line: &'a [u8], detections: &mut Vec<Detection<
     for keyword in GENERIC_KEYWORDS {
         let mut search_from = 0;
         while let Some(relative) = find_ascii_case_insensitive(&line[search_from..], keyword) {
-            let keyword_end = search_from + relative + keyword.len();
+            let keyword_start = search_from + relative;
+            let keyword_end = keyword_start + keyword.len();
             if *keyword == b"_key"
                 && line
                     .get(keyword_end)
@@ -757,6 +758,17 @@ fn detect_generic_assignment<'a>(line: &'a [u8], detections: &mut Vec<Detection<
                 search_from = keyword_end;
                 continue;
             }
+            let key_start = line[..keyword_start]
+                .iter()
+                .rposition(|byte| !byte.is_ascii_alphanumeric() && *byte != b'_')
+                .map_or(0, |position| position + 1);
+            let key_name = &line[key_start..keyword_end + operator];
+            // A client secret is credential material even when an upstream
+            // provider happens to format it like a UUID or another ordinary
+            // identifier. The generic identifier suppression is retained for
+            // public metadata such as client IDs.
+            let client_secret_field = *keyword == b"secret"
+                && contains_ascii_case_insensitive(key_name, b"client_secret");
             let mut value_start = keyword_end + operator + 1;
             while value_start < line.len()
                 && matches!(
@@ -786,7 +798,7 @@ fn detect_generic_assignment<'a>(line: &'a [u8], detections: &mut Vec<Detection<
                 if has_alpha_and_digit(candidate)
                     && shannon_entropy(candidate) >= minimum_entropy
                     && !contains_stopword(candidate)
-                    && !is_identifier_shaped(candidate)
+                    && (!is_identifier_shaped(candidate) || client_secret_field)
                 {
                     detections.push(Detection {
                         rule: "generic-api-key",
@@ -1643,6 +1655,23 @@ mod tests {
         let mut scanner = Scanner::new();
         scanner.scan_bytes(&path, format!("relay_key: {candidate}\n").as_bytes());
         assert_eq!(scanner.findings()[0].path, "<redacted-path>");
+    }
+
+    #[test]
+    fn oauth_client_id_shapes_are_clean_but_client_secrets_are_not() {
+        let uuid = ["123e4567", "-e89b-12d3-a456-", "426614174", "000"].concat();
+        let client_id = [
+            "a1b2c3d4", "e5f6g7h8", "i9j0k1l2", "m3n4o5p6", "q7r8s9t0", "u1v2w3x4", "y5z6a7b8",
+            "c9d0e1f2",
+        ]
+        .concat();
+
+        assert!(rules_for(&format!("oauth_client_id: {uuid}")).is_empty());
+        assert!(rules_for(&format!("oauth_client_id: {client_id}")).is_empty());
+        assert!(rules_for(&format!("oauth_client_secret: {uuid}")).contains("generic-api-key"));
+        assert!(
+            rules_for(&format!("oauth_client_secret: {client_id}")).contains("generic-api-key")
+        );
     }
 
     #[test]
